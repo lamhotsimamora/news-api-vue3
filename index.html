@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Newsly — Vue 3 + Tailwind</title>
+  <meta name="description" content="Template aplikasi berita modern dibuat dengan Vue 3 + Tailwind CSS (CDN)" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: { primary: '#0f172a', accent: '#06b6d4' }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-gray-50 text-slate-800">
+  <div id="app">
+    <!-- NAV -->
+    <header class="bg-white shadow-sm sticky top-0 z-40">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between items-center py-4">
+          <div class="flex items-center gap-4">
+            <a href="#" class="flex items-center gap-2">
+              <div class="w-10 h-10 bg-accent rounded-md flex items-center justify-center text-white font-bold">N</div>
+              <span class="font-semibold text-lg">Newsly</span>
+            </a>
+            <nav class="hidden md:flex items-center gap-4 text-sm text-slate-600">
+              <a href="#" class="hover:text-slate-900">Home</a>
+              <a href="#" class="hover:text-slate-900">Internasional</a>
+              <a href="#" class="hover:text-slate-900">Teknologi</a>
+              <a href="#" class="hover:text-slate-900">Olahraga</a>
+            </nav>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="hidden sm:block">
+              <input v-model="searchQuery" type="search" placeholder="Cari berita..." class="px-3 py-2 border rounded-md w-64 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+            </div>
+            <button @click="isMenuOpen = !isMenuOpen" class="p-2 rounded-md hover:bg-gray-100 md:hidden">☰</button>
+            <button class="bg-accent text-white px-4 py-2 rounded-md text-sm hover:opacity-95">Subscribe</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MOBILE MENU -->
+      <transition name="fade">
+        <div v-if="isMenuOpen" class="md:hidden bg-white border-t border-gray-200">
+          <nav class="flex flex-col p-4 space-y-2 text-slate-700">
+            <a href="#" class="hover:text-slate-900">Home</a>
+            <a href="#" class="hover:text-slate-900">Internasional</a>
+            <a href="#" class="hover:text-slate-900">Teknologi</a>
+            <a href="#" class="hover:text-slate-900">Olahraga</a>
+          </nav>
+        </div>
+      </transition>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-8">
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2">
+          <!-- HERO -->
+          <article class="relative rounded-lg overflow-hidden shadow-lg bg-white">
+            <img :src="featured.image" alt="hero" class="w-full h-64 object-cover sm:h-80 lg:h-96" />
+            <div class="p-6">
+              <div class="text-sm text-slate-500">{{ featured.category }} · {{ featured.date }}</div>
+              <h1 class="mt-2 text-2xl md:text-3xl font-bold">{{ featured.title }}</h1>
+              <p class="mt-3 text-slate-700">{{ featured.summary }}</p>
+              <div class="mt-4 flex items-center gap-3">
+                <button class="px-4 py-2 bg-primary text-white rounded-md" @click="openModal(featured)">Baca Selengkapnya</button>
+                <button class="px-4 py-2 border rounded-md">Bagikan</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- GRID LIST -->
+          <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <article v-for="article in filteredArticles" :key="article.id" class="bg-white rounded-lg overflow-hidden shadow-sm">
+              <img :src="article.image" :alt="article.title" class="w-full h-40 object-cover" />
+              <div class="p-4">
+                <div class="text-xs text-slate-500">{{ article.category }} · {{ article.date }}</div>
+                <h3 class="mt-2 font-semibold">{{ article.title }}</h3>
+                <p class="mt-2 text-sm text-slate-600 line-clamp-3" v-html="article.summary"></p>
+                <div class="mt-3 flex items-center gap-3">
+                  <button @click="openModal(article)" class="text-sm px-3 py-1 border rounded-md">Baca</button>
+                  <div class="text-xs text-slate-500">{{ article.views }} views</div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- SIDEBAR -->
+        <aside class="space-y-6">
+          <div class="bg-white p-4 rounded-lg shadow-sm">
+            <h3 class="font-semibold mb-3">Trending</h3>
+            <ul class="space-y-3 text-sm text-slate-700">
+              <li v-for="t in trending" :key="t.id"><a href="#" @click.prevent="openModal(t)">{{ t.title }}</a></li>
+            </ul>
+          </div>
+
+          <div class="bg-white p-4 rounded-lg shadow-sm">
+            <h3 class="font-semibold mb-3">Newsletter</h3>
+            <p class="text-sm text-slate-600">Dapatkan ringkasan harian langsung ke email Anda.</p>
+            <form @submit.prevent="subscribe" class="mt-3 flex gap-2">
+              <input v-model="subscriberEmail" type="email" required placeholder="Email kamu" class="flex-1 px-3 py-2 border rounded-md text-sm focus:outline-none" />
+              <button class="bg-accent text-white px-3 py-2 rounded-md text-sm">Daftar</button>
+            </form>
+          </div>
+
+          <div class="bg-white p-4 rounded-lg shadow-sm">
+            <h3 class="font-semibold mb-3">Iklan</h3>
+            <div class="h-40 bg-gray-100 rounded-md flex items-center justify-center text-slate-500">Banner 300x250</div>
+          </div>
+        </aside>
+      </section>
+
+     <div class="my-8 flex justify-center">
+  <button v-if="hasMore" @click="loadMore" :disabled="loading"
+    class="px-6 py-2 bg-white border rounded-md">
+    {{ loading ? "Loading..." : "Muat Lebih Banyak" }}
+  </button>
+  <span v-else class="text-slate-500 text-sm">Tidak ada berita lagi</span>
+</div>
+    </main>
+
+    <!-- MODAL -->
+    <div v-if="showModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" @click.self="closeModal">
+      <div class="bg-white max-w-3xl w-full mx-4 rounded-lg overflow-hidden shadow-xl">
+        <div class="p-6">
+          <div class="flex justify-between items-start">
+            <div>
+              <div class="text-sm text-slate-500">{{ modalArticle.category }}</div>
+              <h2 class="text-2xl font-bold mt-1">{{ modalArticle.title }}</h2>
+              <div class="text-sm text-slate-500 mt-2">{{ modalArticle.date }} · oleh {{ modalArticle.author }}</div>
+            </div>
+            <button @click="closeModal" class="text-slate-500">✕</button>
+          </div>
+          <img :src="modalArticle.image" alt="" class="mt-4 w-full h-56 object-cover rounded-md" />
+          <div class="mt-4 text-slate-700 leading-relaxed" v-html="modalArticle.content"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="mt-12 bg-white border-t">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-sm text-slate-600">
+        <div class="flex flex-col md:flex-row md:justify-between gap-4">
+          <div>
+            <div class="font-semibold">Newsly</div>
+            <div class="mt-2">© 2025 Newsly. Semua hak dilindungi.</div>
+          </div>
+          <div class="flex items-center gap-4">
+            <a href="#" class="hover:underline">Tentang</a>
+            <a href="#" class="hover:underline">Kontak</a>
+            <a href="#" class="hover:underline">Kebijakan Privasi</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- VUE 3 CDN -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script>
+   const { createApp, ref, computed, onMounted } = Vue;
+
+  createApp({
+    setup() {
+      const articles = ref([]);
+      const searchQuery = ref('');
+      const subscriberEmail = ref('');
+      const isMenuOpen = ref(false);
+
+      const showModal = ref(false);
+      const modalArticle = ref({});
+
+      const loading = ref(false);
+      const nextPage = ref(null); // token dari API
+      const hasMore = ref(true);
+
+      async function fetchArticles(pageToken = null) {
+        if (loading.value) return;
+
+        loading.value = true;
+        try {
+          let url = `https://newsdata.io/api/1/latest?apikey=pub_a54842ba79f941ddb43078ea656af850`;
+          if (pageToken) url += `&page=${pageToken}`;
+
+          const res = await fetch(url);
+          const data = await res.json();
+
+          if (data.results && data.results.length > 0) {
+            const mapped = data.results.map((item, idx) => ({
+              id: articles.value.length + idx + 1,
+              title: item.title,
+              summary: item.description || '',
+              content: item.content || item.description || '',
+              image: item.image_url || "https://via.placeholder.com/600x400?text=No+Image",
+              category: item.category && item.category.length ? item.category[0] : "Umum",
+              date: item.pubDate || "Tidak diketahui",
+              author: item.source_id || "Unknown",
+              views: Math.floor(Math.random() * 1000)
+            }));
+
+            articles.value = [...articles.value, ...mapped];
+            nextPage.value = data.nextPage || null;
+            hasMore.value = !!nextPage.value;
+          } else {
+            hasMore.value = false;
+          }
+        } catch (err) {
+          console.error("Gagal load data API:", err);
+        } finally {
+          loading.value = false;
+        }
+      }
+
+      onMounted(() => {
+        fetchArticles();
+      });
+
+      function loadMore() {
+        if (nextPage.value) {
+          fetchArticles(nextPage.value);
+        }
+      }
+
+      const featured = computed(() => articles.value[0] || {});
+      const filteredArticles = computed(() => {
+        const q = searchQuery.value.trim().toLowerCase();
+        if (!q) return articles.value;
+        return articles.value.filter(a =>
+          (a.title + ' ' + a.summary + ' ' + a.content).toLowerCase().includes(q)
+        );
+      });
+
+      const trending = computed(() => articles.value.slice(0, 5));
+
+      function openModal(article) {
+        modalArticle.value = article;
+        showModal.value = true;
+      }
+      function closeModal() {
+        showModal.value = false;
+        modalArticle.value = {};
+      }
+
+      function subscribe() {
+        alert('Terima kasih! Email ' + subscriberEmail.value + ' telah didaftarkan.');
+        subscriberEmail.value = '';
+      }
+
+      return {
+        articles,
+        searchQuery,
+        subscriberEmail,
+        isMenuOpen,
+        showModal,
+        modalArticle,
+        featured,
+        filteredArticles,
+        trending,
+        openModal,
+        closeModal,
+        subscribe,
+        loadMore,
+        loading,
+        hasMore
+      };
+    }
+  }).mount('#app');
+
+</script>
+</body>
+</html>
